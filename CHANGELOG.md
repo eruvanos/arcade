@@ -6,6 +6,10 @@ Arcade [PyPi Release History](https://pypi.org/project/arcade/#history) page.
 ## Unreleased
 
 ### New Features
+- GUI: Added an experimental visual GUI editor in `arcade.gui.experimental.editor`, built with the arcade GUI itself. Launch it with `python -m arcade.gui.experimental.editor`.
+  - Compose GUI setups interactively: widget palette, hierarchy tree, live canvas preview with click-selection and drag-positioning (inside anchor layouts), and a property inspector for widget and layout parameters.
+  - Setups are stored as a serializable spec tree: save/load as JSON, export as runnable Python code, and load saved files in a game at runtime via `load_ui()`, which returns the built widget tree plus a dict of widgets by id for wiring up event handlers.
+  - Undo/redo, an interactive preview mode, and a `register_widget_type()` hook to make custom widgets editable.
 - GUI: Added `UIInteractiveSpriteWidget` — combines `UIInteractiveWidget` and `UISpriteWidget` to make sprites clickable and hoverable in the UI tree. See [#2847](https://github.com/pythonarcade/arcade/pull/2847)
   - Supports `hovered`, `pressed`, and `disabled` states with `on_click` event dispatch.
   - Widget size defaults to the sprite's texture dimensions, overridable with explicit `width`/`height`.
