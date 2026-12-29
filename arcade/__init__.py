@@ -57,6 +57,13 @@ else:
 
 import pyglet
 
+from arcade.utils import is_raspberry_pi
+
+# The Raspberry Pi needs OpenGL ES. pyglet picks its backend the first time
+# pyglet.graphics or pyglet.window is imported, so set it before anything does.
+if is_raspberry_pi():
+    pyglet.options.backend = "gles3"
+
 # Enable HiDPI support using stretch mode
 if os.environ.get("ARCADE_TEST"):
     pyglet.options.dpi_scaling = "platform"

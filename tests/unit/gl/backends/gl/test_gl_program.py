@@ -1,4 +1,5 @@
 import struct
+from types import SimpleNamespace
 
 import pytest
 from pyglet.graphics.api import gl
@@ -9,6 +10,28 @@ from arcade.gl.backends.opengl.glsl import ShaderSource
 from arcade.gl.backends.opengl.uniform import UniformBlock
 
 pytestmark = pytest.mark.backendgl
+
+
+def test_shader_source_gles_integer_sampler_precision():
+    """GLSL ES has no default precision for isampler2D, so one has to be added"""
+    source = ShaderSource(
+        SimpleNamespace(gl_api="opengles"),
+        """
+        #version 330
+        uniform isampler2D index_data;
+        void main() {}
+        """,
+        common=None,
+        source_type=gl.GL_GEOMETRY_SHADER,
+    ).get_source()
+
+    lines = source.split("\n")
+    assert lines[0] == "#version 310 es"
+    # Extensions have to be declared before any other statement
+    assert lines[1].startswith("#extension")
+    assert lines.index("precision highp isampler2D;") < lines.index(
+        "        uniform isampler2D index_data;"
+    )
 
 
 def test_shader_source(ctx):

@@ -217,44 +217,35 @@ class Window(pyglet.window.Window):
             "opengles": GraphicsAPI.OPENGL_ES_3,
         }
 
-        config = None
-        # Attempt to make window with antialiasing
-        if gl_api == "opengl" or gl_api == "opengles":
-            graphics_api = _GL_API_MAP[gl_api]
-            if antialiasing:
-                try:
-                    config = pyglet.config.gl.OpenGLUserConfig(
+        # pyglet only reads a config from a Config container, under the name of its
+        # active backend. It silently replaces a bare OpenGLUserConfig with its defaults.
+        configs: list[pyglet.config.Config] | None = None
+        graphics_api = _GL_API_MAP.get(gl_api)
+        if graphics_api is not None and graphics_api == pyglet.options.backend:
+            # In priority order: pyglet uses the first one the system supports
+            multisampling = [(1, samples), (None, None)] if antialiasing else [(None, None)]
+            configs = []
+            for sample_buffers, sample_count in multisampling:
+                container = pyglet.config.Config()
+                setattr(
+                    container,
+                    graphics_api.value,
+                    pyglet.config.gl.OpenGLUserConfig(
                         major_version=gl_version[0],
                         minor_version=gl_version[1],
                         api=graphics_api,
                         double_buffer=True,
-                        sample_buffers=1,
-                        samples=samples,
+                        sample_buffers=sample_buffers,
+                        samples=sample_count,
                         depth_size=24,
                         stencil_size=8,
                         red_size=8,
                         green_size=8,
                         blue_size=8,
                         alpha_size=8,
-                    )
-                except RuntimeError:
-                    LOG.warning("Skipping antialiasing due missing hardware/driver support")
-                    config = None
-                    antialiasing = False
-            # If we still don't have a config
-            if not config:
-                config = pyglet.config.gl.OpenGLUserConfig(
-                    major_version=gl_version[0],
-                    minor_version=gl_version[1],
-                    api=graphics_api,
-                    double_buffer=True,
-                    depth_size=24,
-                    stencil_size=8,
-                    red_size=8,
-                    green_size=8,
-                    blue_size=8,
-                    alpha_size=8,
+                    ),
                 )
+                configs.append(container)
         try:
             # This type ignore is here because somehow Pyright thinks this is an Emscripten window
             super().__init__(
@@ -262,7 +253,7 @@ class Window(pyglet.window.Window):
                 height=height,
                 caption=title,
                 resizable=resizable,
-                config=config,  # type: ignore
+                config=configs,  # type: ignore
                 vsync=vsync,
                 visible=visible,
                 style=style,
@@ -278,15 +269,15 @@ class Window(pyglet.window.Window):
                 "Unable to create an OpenGL 3.3+ context. "
                 "Check to make sure your system supports OpenGL 3.3 or higher."
             )
-        if gl_api == "opengl" or gl_api == "opengles":
-            if antialiasing:
-                import pyglet.graphics.api.gl as gl
-                import pyglet.graphics.api.gl.lib as gllib
+        # OpenGL ES has no switch for this; it multisamples whenever the framebuffer can
+        if gl_api == "opengl" and antialiasing:
+            import pyglet.graphics.api.gl as gl
+            import pyglet.graphics.api.gl.lib as gllib
 
-                try:
-                    gl.glEnable(gl.GL_MULTISAMPLE_ARB)
-                except gllib.GLException:
-                    LOG.warning("Warning: Anti-aliasing not supported on this computer.")
+            try:
+                gl.glEnable(gl.GL_MULTISAMPLE_ARB)
+            except gllib.GLException:
+                LOG.warning("Warning: Anti-aliasing not supported on this computer.")
 
         _setup_clock()
         _setup_fixed_clock(fixed_rate)
