@@ -159,6 +159,14 @@ def test_resize(ctx):
     assert fbo.viewport == (0, 0, *fbo.size)
 
 
+@pytest.mark.parametrize("components", [1, 2, 3, 4])
+def test_read_fewer_components_than_buffer(ctx, components):
+    """Reading must work with any component count, also on OpenGL ES"""
+    fb = create(ctx, 3, 2, components=4)
+    fb.clear(color=(10, 20, 30, 40))
+    assert fb.read(components=components) == bytes((10, 20, 30, 40)[:components]) * 6
+
+
 def test_read_screen_framebuffer(window):
     components = 3
     data = window.ctx.screen.read(components=components)
