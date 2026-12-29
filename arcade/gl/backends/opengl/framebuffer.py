@@ -277,6 +277,13 @@ class OpenGLFramebuffer(Framebuffer):
         except Exception:
             raise ValueError(f"Invalid dtype '{dtype}'")
 
+        # OpenGL ES only guarantees that 8 bit normalized buffers can be read as RGBA,
+        # so read all four components and drop the ones that weren't asked for
+        read_components = components
+        if self._ctx.gl_api == "opengles" and dtype == "f1":
+            read_components = 4
+            base_format = pixel_formats[dtype][0][read_components]
+
         with self.activate():
             # Configure attachment to read from. Does not work on default framebuffer.
             if not self.is_default:
@@ -290,14 +297,24 @@ class OpenGLFramebuffer(Framebuffer):
             else:
                 x, y, width, height = 0, 0, *self.size
 
-            data = (gl.GLubyte * (components * component_size * width * height))(0)
-            gl.glReadPixels(x, y, width, height, base_format, pixel_type, data)
+            data = bytearray(read_components * component_size * width * height)
+            gl.glReadPixels(
+                x,
+                y,
+                width,
+                height,
+                base_format,
+                pixel_type,
+                (gl.GLubyte * len(data)).from_buffer(data),
+            )
 
             if not self.is_default:
                 gl.glReadBuffer(gl.GL_COLOR_ATTACHMENT0)  # Reset to default
 
-        # bytes() rather than ctypes.string_at, which can't read 2 GB or more on
-        # Windows: its size is a C long
+        # Remove the unwanted components in place, last one first
+        for stride in range(read_components, components, -1):
+            del data[stride - 1 :: stride]
+
         return bytes(data)
 
     def delete(self):
